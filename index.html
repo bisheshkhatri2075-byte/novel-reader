@@ -41,13 +41,14 @@ h1{font-size:28px;margin:0}
 #imp{position:absolute;inset:0;background:#000c;display:none;place-items:center;text-align:center;padding:30px;z-index:9}
 </style></head><body>
 <div id="lib" class="v on">
-<header><h1>Library</h1><label class="btn" style="background:var(--ac);color:#000;border-color:var(--ac)">+ Add PDF<input id="file" type="file" accept="application/pdf,.pdf" multiple hidden></label></header>
+<header><h1>Library</h1><label class="btn" style="background:var(--ac);color:#000;border-color:var(--ac)">+ Add PDF<input id="file" type="file" accept="application/pdf,.pdf,.epub,application/epub+zip" multiple hidden></label></header>
 <div id="list"></div></div>
 <div id="rd" class="v">
 <div id="rv" class="sm"><div id="txt"></div></div>
 <div id="top" class="bar hide"><button id="back">‹ Library</button><span id="tt"></span><button id="aa">Aa</button></div>
 <div id="prog"><i></i></div><div id="sheet"></div><div id="toast"></div></div>
 <div id="imp"><div id="impt"></div></div>
+<script src="./jszip.min.js"></script>
 <script src="./pdf.min.js"></script>
 <script src="./pdf.worker.min.js"></script>
 <script>
@@ -67,7 +68,7 @@ async function render(){
  books.sort((a,b)=>b.opened-a.opened);const L=$('#list');L.innerHTML='';
  if(!books.length)L.innerHTML='<div class="empty">No books yet.<br>Tap “Add PDF” to import one.</div>';
  books.forEach(b=>{const pc=Math.round(b.pos/Math.max(b.n-1,1)*100),d=document.createElement('div');d.className='bk';
-  d.innerHTML=`<div class="cv" style="background:hsl(${hue(b.name)},45%,32%)"></div><div class="inf"><div class="nm"></div><div class="sub">${pc}% · ${b.pages} pages</div><div class="pb"><i style="width:${pc}%"></i></div></div><button class="x">✕</button>`;
+  d.innerHTML=`<div class="cv" style="background:hsl(${hue(b.name)},45%,32%)"></div><div class="inf"><div class="nm"></div><div class="sub">${pc}% · ${b.pages} ${b.u||'pages'}</div><div class="pb"><i style="width:${pc}%"></i></div></div><button class="x">✕</button>`;
   d.querySelector('.cv').textContent=b.name[0].toUpperCase();d.querySelector('.nm').textContent=b.name;
   d.onclick=()=>open(b);
   const x=d.querySelector('.x');x.onclick=async e=>{e.stopPropagation();if(!x.classList.contains('sure')){x.classList.add('sure');x.textContent='Delete?';setTimeout(()=>{x.classList.remove('sure');x.textContent='✕'},2500);return}
@@ -92,13 +93,28 @@ async function extract(pdf,prog){
 $('#file').onchange=async e=>{const fs=[...e.target.files];e.target.value='';const im=$('#imp');im.style.display='grid';
  for(const f of fs){try{
   $('#impt').textContent='Reading '+f.name+'…';
-  const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
-  const paras=await extract(pdf,p=>$('#impt').textContent=`Importing ${f.name}\n${p} / ${pdf.numPages}`);
+  let pdf,paras,np,u='pages';
+  if(/\.epub$/i.test(f.name)){const r=await readEpub(f,(a,b)=>$('#impt').textContent=`Importing ${f.name}\n${a} / ${b}`);paras=r.paras;np=r.n;u='chapters'}
+  else{pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;paras=await extract(pdf,p=>$('#impt').textContent=`Importing ${f.name}\n${p} / ${pdf.numPages}`);np=pdf.numPages}
   if(!paras.length){$('#impt').textContent='No text found in '+f.name+' (scanned PDFs can’t be reflowed).';await new Promise(r=>setTimeout(r,2500));continue}
   const id=Date.now()+Math.random().toString(36).slice(2,6);
-  await tx(['books','text'],'readwrite',t=>{t.objectStore('books').put({id,name:f.name.replace(/\.pdf$/i,''),pages:pdf.numPages,n:paras.length,pos:0,opened:Date.now()});t.objectStore('text').put(paras,id)});
-  pdf.destroy()}catch(err){$('#impt').textContent='Couldn’t read '+f.name;await new Promise(r=>setTimeout(r,2000))}}
+  await tx(['books','text'],'readwrite',t=>{t.objectStore('books').put({id,name:f.name.replace(/\.(pdf|epub)$/i,''),pages:np,u,n:paras.length,pos:0,opened:Date.now()});t.objectStore('text').put(paras,id)});
+  pdf&&pdf.destroy()}catch(err){$('#impt').textContent='Couldn’t read '+f.name;await new Promise(r=>setTimeout(r,2000))}}
  im.style.display='none';render()};
+async function readEpub(f,prog){
+ const z=await JSZip.loadAsync(await f.arrayBuffer()),X=(s,t)=>new DOMParser().parseFromString(s,t||'application/xml');
+ const rd=async p=>{const e=z.file(p);return e?e.async('string'):''};
+ const op=X(await rd('META-INF/container.xml')).querySelector('rootfile').getAttribute('full-path'),dir=op.includes('/')?op.slice(0,op.lastIndexOf('/')+1):'';
+ const o=X(await rd(op)),man={};o.querySelectorAll('manifest > item').forEach(i=>man[i.getAttribute('id')]=i.getAttribute('href'));
+ const sp=[...o.querySelectorAll('spine > itemref')].map(i=>man[i.getAttribute('idref')]).filter(Boolean),out=[],Q='p,h1,h2,h3,h4,h5,h6,li';
+ for(let i=0;i<sp.length;i++){
+  const d=X(await rd(decodeURIComponent(new URL(sp[i],'http://x/'+dir).pathname.slice(1))),'text/html');
+  d.querySelectorAll('script,style').forEach(e=>e.remove());
+  let ts=[...d.body.querySelectorAll(Q)].filter(e=>!e.querySelector(Q)).map(e=>e.textContent);
+  if(!ts.length)ts=d.body.textContent.split(/\n+/);
+  ts.forEach(t=>{t=t.replace(/\s+/g,' ').trim();if(t)out.push(t)});
+  prog(i+1,sp.length);if(i%6==0)await new Promise(r=>setTimeout(r))}
+ return{paras:out,n:sp.length}}
 $('#impt').style.whiteSpace='pre-line';
 /* reader */
 async function open(b){
