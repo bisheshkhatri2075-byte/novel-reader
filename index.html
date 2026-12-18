@@ -5,7 +5,7 @@
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><meta name="theme-color" content="#0b0b0d"><meta name="apple-mobile-web-app-title" content="Novels"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <style>
 :root{--bg:#0b0b0d;--bg2:#18181c;--bd:#2a2a31;--fg:#fff;--mut:#8d8d98;--ac:#7c9cff;--fs:21px;--lh:1.7;--m:20px;--ff:Georgia,serif;color-scheme:dark;box-sizing:border-box}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+*{font-weight:400!important;box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:16px -apple-system,system-ui,sans-serif;overflow:hidden}
 button,.btn{font:inherit;color:inherit;background:var(--bg2);border:1px solid var(--bd);border-radius:12px;padding:10px 14px}
 button.on{background:var(--ac);color:#000;border-color:var(--ac)}
@@ -26,7 +26,6 @@ h1{font-size:28px;margin:0}
 #rv.pm{overflow:hidden}
 #txt{position:relative;font:var(--fs)/var(--lh) var(--ff);padding:calc(env(safe-area-inset-top,0px) + 56px) var(--m) 45vh;word-wrap:break-word}
 #txt p{margin:0 0 .9em}
-#txt p.h{font-weight:600;text-align:center;margin:1.6em 0 1em}
 #rv.pm #txt{transition:transform .18s ease-out}
 .bar{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 10px;background:rgba(11,11,13,.94);transition:opacity .2s}
 .bar span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;font-weight:600}
